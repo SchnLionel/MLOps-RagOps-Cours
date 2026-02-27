@@ -10,10 +10,8 @@ model_list:
   # Local embeddings served by TEI (OpenAI-compatible embeddings API)
   - model_name: local-embeddings
     litellm_params:
-      model: openai/text-embedding-ada-002 
-      api_key: os.environ/GROQ_API_KEY
-      api_base: "http://tei-embeddings:80" 
-      custom_llm_provider: openai
+      model: huggingface/sentence-transformers/all-MiniLM-L6-v2
+      api_base: "http://tei-embeddings:80"
       timeout: 60
 
 # Global LiteLLM settings
@@ -24,6 +22,8 @@ litellm_settings:
     url: "redis://redis:6379"
     ttl: 1800
     supported_call_types: ["completion", "chat_completion", "embedding", "acompletion", "aembedding"]
+  success_callback: ["langsmith"]
+  failure_callback: ["langsmith"]
 
 # Prompt Injection basic guards
 prompt_injection_params:

@@ -7,17 +7,17 @@ from app.utils.cache import get_json, set_json
 
 _CACHE_TTL = 3600  # seconds
 
-async def _request_embeddings(texts: List[str]) -> Optional[List[dict]]:
+async def _request_embeddings(texts: List[str]) -> Optional[List[List[float]]]:
     async with httpx.AsyncClient(timeout=60.0) as client:
         r = await client.post(
-            f"{settings.PROXY_URL}/v1/embeddings",
-            json={"model": "local-embeddings", "input": texts},
+            f"{settings.TEI_URL}/embed",
+            json={"inputs": texts},
             headers={"Content-Type": "application/json"}
         )
         if r.status_code != 200:
             logger.error(f"Embedding request failed: {r.status_code} - {r.text}")
             return None
-        return r.json().get("data", [])
+        return r.json()
 
 async def generate_embeddings(texts: List[str]) -> List[List[float]]:
     """
@@ -39,17 +39,20 @@ async def generate_embeddings(texts: List[str]) -> List[List[float]]:
 
     # 2) remote call if needed
     if uncached:
-        data = await _request_embeddings(uncached)
-        if data is None:
-            # Fail closed: return only cached results
-            return [v for v in results if v is not None]
+        batch_size = 32
+        for i in range(0, len(uncached), batch_size):
+            batch = uncached[i:i + batch_size]
+            batch_idxs = idxs[i:i + batch_size]
+            
+            data = await _request_embeddings(batch)
+            if data is None:
+                continue
 
-        for i, emb in zip(idxs, data):
-            vec = emb.get("embedding", emb)
-            if isinstance(vec, dict) and "default" in vec:
-                vec = vec["default"]
-            results[i] = vec
-            set_json(f"embedding:{md5_hash(texts[i])}", vec, _CACHE_TTL)
+            for idx, vec in zip(batch_idxs, data):
+                if isinstance(vec, dict) and "embedding" in vec:
+                    vec = vec["embedding"]
+                results[idx] = vec
+                set_json(f"embedding:{md5_hash(texts[idx])}", vec, _CACHE_TTL)
 
     # 3) flatten and filter
     return [v for v in results if v is not None]

@@ -50,12 +50,14 @@ async def ingest_documents(documents: List[Document]) -> Dict[str, Any]:
     # Embeddings
     logger.info(f"Generating embeddings for {len(all_chunk_texts)} chunks...")
     embeddings = await generate_embeddings(all_chunk_texts)
+    logger.info(f"Generated {len(embeddings)} embeddings")
 
     if len(embeddings) == len(all_chunk_texts):
+        logger.info("Embedding count matches chunk count. Adding vectors.")
         for i, chunk in enumerate(processed_chunks):
             chunk["_vectors"] = {"default": embeddings[i]}
     else:
-        logger.warning("Embedding mismatch. Adding null vectors.")
+        logger.warning(f"Embedding mismatch: {len(embeddings)} vs {len(all_chunk_texts)}. Adding null vectors.")
         for chunk in processed_chunks:
             chunk["_vectors"] = {"default": None}
 
